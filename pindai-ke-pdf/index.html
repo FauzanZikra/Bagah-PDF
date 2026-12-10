@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0a0c12" />
+    <meta
+      name="description"
+      content="Be-PDF — pindai dokumen menjadi PDF rapi sepenuhnya offline. Semua proses berjalan di perangkat Anda."
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
+    />
+    <title>Be-PDF</title>
+
+    <link data-trunk rel="css" href="style/main.css" />
+    <link data-trunk rel="copy-dir" href="assets" />
+    <link data-trunk rel="rust" data-wasm-opt="z" data-no-demangle />
+
+    <!-- OCR offline: tesseract.js di-host sendiri (worker, inti WASM, dan data
+         bahasa diambil dari origin ini, bukan CDN). Lihat DECISIONS.md §9. -->
+    <script src="assets/ocr/tesseract.min.js" defer></script>
+  </head>
+  <body></body>
+</html>

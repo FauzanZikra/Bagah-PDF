@@ -1,0 +1,81 @@
+[package]
+name = "be-pdf"
+version = "0.1.0"
+edition = "2021"
+description = "Be-PDF — pindai dokumen menjadi satu berkas PDF, sepenuhnya offline di dalam perangkat."
+license = "MIT"
+
+[dependencies]
+leptos = { version = "0.8.23", features = ["csr"] }
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+js-sys = "0.3.107"
+console_error_panic_hook = "0.1.7"
+uuid = { version = "1.29.3", features = ["v4", "js"] }
+rexie = "0.6.2"
+pdf-writer = "0.15.0"
+
+[dependencies.web-sys]
+version = "0.3.107"
+features = [
+  "Window",
+  "Document",
+  "Element",
+  "HtmlElement",
+  "HtmlInputElement",
+  "HtmlImageElement",
+  "HtmlCanvasElement",
+  "HtmlVideoElement",
+  "OffscreenCanvas",
+  "OffscreenCanvasRenderingContext2d",
+  "CanvasRenderingContext2d",
+  "ImageData",
+  "ImageBitmap",
+  "ImageEncodeOptions",
+  "TextMetrics",
+  "Blob",
+  "BlobPropertyBag",
+  "File",
+  "FilePropertyBag",
+  "FileList",
+  "ShareData",
+  "Url",
+  "Event",
+  "EventTarget",
+  "MouseEvent",
+  "KeyboardEvent",
+  "PointerEvent",
+  "UiEvent",
+  "DragEvent",
+  "DataTransfer",
+  "DomRect",
+  "Node",
+  "NodeList",
+  "DomException",
+  "Performance",
+  "Navigator",
+  "MediaDevices",
+  "MediaStream",
+  "MediaStreamTrack",
+  "MediaStreamConstraints",
+  "MediaTrackConstraints",
+  "MediaTrackSettings",
+  "MediaTrackSupportedConstraints",
+  "console",
+  "DeviceOrientationEvent",
+  "AudioContext",
+  "AudioContextState",
+  "BaseAudioContext",
+  "AudioNode",
+  "AudioParam",
+  "AudioScheduledSourceNode",
+  "AudioDestinationNode",
+  "OscillatorNode",
+  "GainNode",
+]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
