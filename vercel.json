@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo \"Lewati npm install — ini proyek Rust, lihat scripts/vercel-build.sh\"",
+  "buildCommand": "bash scripts/vercel-build.sh",
+  "outputDirectory": "dist"
+}

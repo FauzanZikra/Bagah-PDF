@@ -1,0 +1,2 @@
+# Skrip shell harus LF agar `bash scripts/vercel-build.sh` jalan di Linux (Vercel).
+*.sh text eol=lf

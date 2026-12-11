@@ -130,3 +130,60 @@ atau pakai **Personal Access Token** dengan scope `repo`.
 | `trunk: command not found` | `cargo install --locked trunk`; pastikan `%USERPROFILE%\.cargo\bin` ada di `PATH`. |
 | Dokumen tersimpan tak muncul | Data IndexedDB terikat **origin** (skema+host+port). Port/host berbeda = data berbeda; mode incognito juga mengosongkan. |
 | Dokumen hilang setelah 24 jam | Kedaluwarsa otomatis bila tidak disimpan/diedit; lihat `DECISIONS.md` §15. |
+
+---
+
+## 8. Deploy ke Vercel (dari GitHub)
+
+Aplikasi adalah **situs statis** (hasil `trunk build --release` → `dist/`), jadi
+bisa di-*host* di Vercel. Karena Vercel tidak mengenal Rust, repo ini membawa dua
+berkas agar Vercel bisa membangunnya sendiri:
+
+| Berkas | Fungsi |
+|---|---|
+| `vercel.json` | Menonaktifkan deteksi framework; `installCommand` dilewati; `buildCommand` menjalankan skrip; `outputDirectory` = `dist`. |
+| `scripts/vercel-build.sh` | Memasang Rust (rustup) + target WASM + biner Trunk Linux, lalu menjalankan `trunk build --release`. |
+
+### Langkah di dasbor Vercel
+
+1. Masuk https://vercel.com → **Add New…** → **Project**.
+2. **Import Git Repository** → pilih `FauzanZikra/Bagah-PDF` (beri izin bila diminta).
+3. Konfigurasi build (biasanya sudah terbaca dari `vercel.json`):
+   - **Framework Preset:** `Other`
+   - **Build Command:** `bash scripts/vercel-build.sh`
+   - **Output Directory:** `dist`
+   - **Install Command:** (dikosongkan / sesuai `vercel.json`)
+   - **Root Directory:** `./` (biarkan default)
+4. **Environment Variables** — tidak ada yang wajib. Opsional: `TRUNK_VERSION`
+   (bawaan `0.22.2`).
+5. **Deploy**. Tunggu build selesai (kunjungan pertama agak lama karena memasang
+   Rust + mengompilasi rilis dengan `lto`).
+
+Setiap `git push` ke `main` akan memicu deploy otomatis. URL hasil (mis.
+`bagah-pdf.vercel.app`) memakai `public_url = "/"` dari `Trunk.toml`, cocok untuk
+akar domain.
+
+### Yang perlu diperhatikan
+
+- **Build lama.** Profil rilis memakai `lto = true` + `codegen-units = 1`, jadi
+  kompilasi bisa beberapa menit. Masih jauh di bawah batas waktu Vercel (45 menit
+  untuk Hobby). Naikkan bila perlu dengan mengubah sementara profil rilis, bukan
+  dengan menonaktifkan optimasi.
+- **C toolchain.** Rust butuh linker host (`cc`/`gcc`) untuk build-script dan
+  proc-macro. Image build Vercel umumnya sudah menyertakannya; `scripts/vercel-build.sh`
+  menginstal `gcc`/`make` sendiri bila tidak ada. Bila langkah ini ditolak
+  (`sudo` tak tersedia), pakai alternatif di bawah.
+- **`wasm-opt`.** Diaktifkan `data-wasm-opt="z"` di `index.html`; Trunk mengunduh
+  binernya sendiri saat build (butuh jaringan, tersedia di Vercel).
+- **Offline tetap offline.** Deploy hanya menyajikan berkas; aset OCR & font tetap
+  *self-host* dari origin yang sama — tidak ada CDN saat dipakai.
+
+### Alternatif bila build Vercel bermasalah
+
+- **GitHub Actions + Vercel.** Bangun `dist/` lewat Actions (runner punya Rust &
+  GCC), lalu deploy hasilnya ke Vercel via `vercel --prod --prebuilt`.
+- **GitHub Pages.** Deploy `dist/` lewat Actions. **Catatan:** Pages menyajikan di
+  subpath (`/Bagah-PDF/`), jadi ubah `public_url` di `Trunk.toml` menjadi
+  `"/Bagah-PDF/"` sebelum build.
+- **Manual.** Jalankan `trunk build --release` di mesin lokal, lalu unggah isi
+  `dist/` ke hosting statis mana pun (Netlify drop, Cloudflare Pages, S3, Nginx).
