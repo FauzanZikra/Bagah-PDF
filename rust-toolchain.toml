@@ -1,0 +1,10 @@
+# Toolchain untuk Bagah-PDF.
+#
+# Sengaja TIDAK memaku versi/channel rustc: memaku versi tanpa menyebut host
+# membuat rustup memilih host bawaan mesin (mis. MSVC), yang bisa berbeda dari
+# toolchain yang dipakai (mis. GNU) dan menggagalkan build karena linker.
+# Dengan hanya menyebut `targets`, rustup mempertahankan toolchain bawaan mesin
+# apa pun dan sekadar memastikan target WASM terpasang.
+# Versi yang diuji: rustc 1.100 (lihat docs/SETUP.md).
+[toolchain]
+targets = ["wasm32-unknown-unknown"]

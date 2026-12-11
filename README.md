@@ -4,8 +4,9 @@ Ubah foto dokumen menjadi satu berkas PDF yang rapi, langsung di peramban.
 Sepenuhnya offline — tanpa akun, tanpa server, tanpa unggahan: semua proses
 berjalan di perangkat.
 
-Aplikasi berada di **akar repo** ini. Spesifikasi lengkap ada di
-`docs/bagah-pdf-spec.md`; catatan keputusan di `DECISIONS.md`.
+Aplikasi berada di **akar repo** ini. Panduan setup pengembangan ada di
+`docs/SETUP.md`; spesifikasi lengkap di `docs/bagah-pdf-spec.md`; catatan
+keputusan di `DECISIONS.md`.
 
 ## Menjalankan
 
