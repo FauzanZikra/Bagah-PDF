@@ -170,9 +170,11 @@ akar domain.
   untuk Hobby). Naikkan bila perlu dengan mengubah sementara profil rilis, bukan
   dengan menonaktifkan optimasi.
 - **C toolchain.** Rust butuh linker host (`cc`/`gcc`) untuk build-script dan
-  proc-macro. Image build Vercel umumnya sudah menyertakannya; `scripts/vercel-build.sh`
-  menginstal `gcc`/`make` sendiri bila tidak ada. Bila langkah ini ditolak
-  (`sudo` tak tersedia), pakai alternatif di bawah.
+  proc-macro. Image build Vercel (basis **Amazon Linux 2023**, paket manager
+  `dnf`, berjalan sebagai `root`) **tidak** menyertakannya, jadi
+  `scripts/vercel-build.sh` memasang `gcc`+`make` lewat `dnf` (tanpa `sudo`, dengan
+  cadangan `yum`/`apt-get`). Bila langkah ini ditolak di lingkungan Anda, pakai
+  alternatif build lewat GitHub Actions di bawah.
 - **`wasm-opt`.** Diaktifkan `data-wasm-opt="z"` di `index.html`; Trunk mengunduh
   binernya sendiri saat build (butuh jaringan, tersedia di Vercel).
 - **Offline tetap offline.** Deploy hanya menyajikan berkas; aset OCR & font tetap

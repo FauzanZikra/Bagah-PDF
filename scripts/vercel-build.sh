@@ -13,14 +13,18 @@ uname -a
 
 # --- 1. C toolchain host (gcc dibutuhkan saat link) ---------------------------
 if ! command -v cc >/dev/null 2>&1; then
-  echo "cc tidak ditemukan; mencoba memasang gcc/make"
-  if command -v yum >/dev/null 2>&1; then
-    sudo yum install -y gcc gcc-c++ make || yum install -y gcc gcc-c++ make || true
-  elif command -v dnf >/dev/null 2>&1; then
-    sudo dnf install -y gcc gcc-c++ make || dnf install -y gcc gcc-c++ make || true
-  elif command -v apt-get >/dev/null 2>&1; then
-    sudo apt-get install -y gcc make || apt-get install -y gcc make || true
-  fi
+  echo "cc tidak ditemukan; memasang gcc/make"
+  # Vercel = Amazon Linux 2023 (dnf, berjalan sebagai root). Urut dnf -> yum -> apt.
+  install_pkgs() {
+    if command -v dnf >/dev/null 2>&1; then
+      dnf install -y "$@" || sudo dnf install -y "$@"
+    elif command -v yum >/dev/null 2>&1; then
+      yum install -y "$@" || sudo yum install -y "$@"
+    elif command -v apt-get >/dev/null 2>&1; then
+      apt-get install -y "$@" || sudo apt-get install -y "$@"
+    fi
+  }
+  install_pkgs gcc make || install_pkgs gcc || true
 fi
 command -v cc >/dev/null 2>&1 && echo "cc: $(command -v cc)" || echo "PERINGATAN: cc masih tidak ada"
 
