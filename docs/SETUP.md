@@ -130,6 +130,7 @@ atau pakai **Personal Access Token** dengan scope `repo`.
 | `trunk: command not found` | `cargo install --locked trunk`; pastikan `%USERPROFILE%\.cargo\bin` ada di `PATH`. |
 | Dokumen tersimpan tak muncul | Data IndexedDB terikat **origin** (skema+host+port). Port/host berbeda = data berbeda; mode incognito juga mengosongkan. |
 | Dokumen hilang setelah 24 jam | Kedaluwarsa otomatis bila tidak disimpan/diedit; lihat `DECISIONS.md` §15. |
+| Build Vercel: `…/.cargo/env: No such file or directory` | Image Vercel punya Rust yang **tidak** lewat berkas `~/.cargo/env`. Skrip tidak boleh `source` env; cukup deteksi `cargo`/`rustup`. Sudah ditangani `scripts/vercel-build.sh`. |
 
 ---
 

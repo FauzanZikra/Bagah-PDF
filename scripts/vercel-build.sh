@@ -47,15 +47,27 @@ command -v cc  >/dev/null 2>&1 && echo "cc : $(command -v cc)"  || echo "cc : TI
 command -v gcc >/dev/null 2>&1 && echo "gcc: $(command -v gcc)" || echo "gcc: TIDAK ADA"
 
 # --- 2. Rust (rustup) ---------------------------------------------------------
-export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
-if ! command -v cargo >/dev/null 2>&1; then
-  echo "=== memasang rustup (stabil, profil minimal) ==="
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
-  sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain stable
+# JANGAN `source ~/.cargo/env` — berkas itu bisa tidak ada (mis. Rust sudah
+# terpasang di image, tapi di lokasi lain tanpa env). Cari cargo/rustup; kalau
+# sudah ada pakai itu, kalau tidak baru pasang. Jangan paksa CARGO_HOME/RUSTUP_HOME
+# saat Rust bawaan sistem ada, karena bisa membuat rustup kehilangan toolchain.
+if ! command -v rustup >/dev/null 2>&1; then
+  if [ -x "$HOME/.cargo/bin/rustup" ]; then
+    export PATH="$HOME/.cargo/bin:$PATH"
+  else
+    echo "=== memasang rustup (stabil, profil minimal) ==="
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+    sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain stable
+    export PATH="$HOME/.cargo/bin:$PATH"
+  fi
 fi
-export PATH="$CARGO_HOME/bin:$PATH"
-command -v cargo >/dev/null 2>&1 || { echo "cargo tidak ditemukan setelah instalasi"; exit 1; }
+# Lokasi umum, jaga-jaga bila belum masuk PATH (tanpa mengandalkan env file).
+export PATH="$HOME/.cargo/bin:$PATH"
+
+command -v rustup >/dev/null 2>&1 || { echo "ERROR: rustup tidak ditemukan"; exit 1; }
+command -v cargo  >/dev/null 2>&1 || { echo "ERROR: cargo tidak ditemukan";  exit 1; }
+echo "rustup: $(command -v rustup)"
+echo "cargo : $(command -v cargo)"
 rustc --version
 cargo --version
 rustup show active-toolchain || true
