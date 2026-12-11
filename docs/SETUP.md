@@ -131,6 +131,7 @@ atau pakai **Personal Access Token** dengan scope `repo`.
 | Dokumen tersimpan tak muncul | Data IndexedDB terikat **origin** (skema+host+port). Port/host berbeda = data berbeda; mode incognito juga mengosongkan. |
 | Dokumen hilang setelah 24 jam | Kedaluwarsa otomatis bila tidak disimpan/diedit; lihat `DECISIONS.md` §15. |
 | Build Vercel: `…/.cargo/env: No such file or directory` | Image Vercel punya Rust yang **tidak** lewat berkas `~/.cargo/env`. Skrip tidak boleh `source` env; cukup deteksi `cargo`/`rustup`. Sudah ditangani `scripts/vercel-build.sh`. |
+| Build Vercel: `version 'GLIBC_2.39' not found (required by trunk)` | Biner Trunk `-linux-gnu` dibangun untuk glibc lebih baru daripada image Vercel (Amazon Linux 2023 = glibc 2.34). | `scripts/vercel-build.sh` memakai biner **`-linux-musl`** (statis) agar tidak bergantung glibc. |
 
 ---
 
@@ -177,7 +178,10 @@ akar domain.
   cadangan `yum`/`apt-get`). Bila langkah ini ditolak di lingkungan Anda, pakai
   alternatif build lewat GitHub Actions di bawah.
 - **`wasm-opt`.** Diaktifkan `data-wasm-opt="z"` di `index.html`; Trunk mengunduh
-  binernya sendiri saat build (butuh jaringan, tersedia di Vercel).
+  binernya (binaryen) sendiri saat build. Karena biner itu bisa bentrok glibc pada
+  image Vercel, skrip mencoba build ber-`wasm-opt` dulu dan **otomatis mengulang
+  dengan `data-wasm-opt="0"`** bila gagal — jadi hasil tetap terbit walau wasm
+  sedikit lebih besar.
 - **Offline tetap offline.** Deploy hanya menyajikan berkas; aset OCR & font tetap
   *self-host* dari origin yang sama — tidak ada CDN saat dipakai.
 
