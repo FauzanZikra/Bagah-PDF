@@ -94,7 +94,7 @@ pub fn App() -> impl IntoView {
 
     view! {
         <div class="app" aria-busy=move || state.busy.get().to_string()>
-            <h1 class="sr-only">"Be-PDF"</h1>
+            <h1 class="sr-only">"Bagah-PDF"</h1>
 
             // Latar "cahaya" lembut di belakang kaca (liquid glass).
             <div class="latar-hidup" aria-hidden="true"></div>

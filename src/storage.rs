@@ -9,7 +9,7 @@ use web_sys::Blob;
 
 use crate::state::{Adjust, Filter, Quad, Rotation};
 
-const DB_NAME: &str = "be-pdf";
+const DB_NAME: &str = "bagah-pdf";
 const STORE: &str = "pages";
 
 /// Masa simpan dokumen di perangkat: **24 jam** sejak terakhir disimpan/diedit.

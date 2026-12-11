@@ -583,7 +583,7 @@ impl AppState {
             paper: RwSignal::new(Paper::A4),
             margin: RwSignal::new(Margin::Small),
             quality: RwSignal::new(Quality::Medium),
-            filename: RwSignal::new("be-pdf".to_string()),
+            filename: RwSignal::new("bagah-pdf".to_string()),
             delete_after_save: RwSignal::new(false),
             sheet_open: RwSignal::new(false),
             confirm_delete_all: RwSignal::new(false),

@@ -4,7 +4,7 @@
 //! TL, TR, BR, BL. Keluaran adalah gambar persegi panjang hasil "diluruskan".
 //! Untuk tiap piksel keluaran kita hitung koordinat sumber lewat homografi
 //! (persegi satuan → segi empat), lalu ambil sampel bilinear. Ini sesuai
-//! pipeline di `pindai-ke-pdf-spec.md` §5.
+//! pipeline di `docs/bagah-pdf-spec.md` §5.
 
 /// Ukuran keluaran (lebar, tinggi) yang wajar untuk segi empat `corners`.
 ///

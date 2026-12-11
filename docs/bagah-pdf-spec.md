@@ -1,6 +1,6 @@
-# Pindai ke PDF: spesifikasi untuk agent pembangun
+# Bagah-PDF: spesifikasi untuk agent pembangun
 
-Dokumen ini adalah instruksi lengkap untuk membangun aplikasi web **Pindai ke PDF**: pengguna memotret atau memilih gambar dokumen, merapikannya, lalu menyimpannya sebagai satu file PDF. Semua proses berjalan di browser. Tidak ada server, tidak ada unggahan.
+Dokumen ini adalah instruksi lengkap untuk membangun aplikasi web **Bagah-PDF**: pengguna memotret atau memilih gambar dokumen, merapikannya, lalu menyimpannya sebagai satu file PDF. Semua proses berjalan di browser. Tidak ada server, tidak ada unggahan.
 
 Bahasa antarmuka: **Bahasa Indonesia**. Bahasa kode, nama modul, dan komentar: Inggris.
 
@@ -95,7 +95,7 @@ Simpan PDF ──► lembar pengaturan (ukuran, kualitas, nama) ──► unduh 
 ### Struktur proyek
 
 ```
-pindai-ke-pdf/
+bagah-pdf/
 ├─ Cargo.toml
 ├─ Trunk.toml
 ├─ index.html
@@ -195,7 +195,7 @@ Ini menghilangkan bayangan dan cahaya yang tidak rata, yang paling sering merusa
 
 ```
 ┌────────────────────────────┐
-│ Pindai ke PDF              │
+│ Bagah-PDF                  │
 │                            │
 │  ┌──────────────────────┐  │
 │  │                      │  │
@@ -218,7 +218,7 @@ Ini menghilangkan bayangan dan cahaya yang tidak rata, yang paling sering merusa
 
 ```
 ┌────────────────────────────┐
-│ Pindai ke PDF    Halaman 2/5│
+│ Bagah-PDF        Halaman 2/5│
 │                            │
 │     ┌──────────────┐       │
 │    ┌┘              └┐      │   sudut = tanda potong
@@ -258,7 +258,7 @@ Aturan: huruf kecil di awal kalimat (sentence case), kata kerja aktif, tanpa bas
 
 | Konteks | Teks |
 |---|---|
-| Judul aplikasi | Pindai ke PDF |
+| Judul aplikasi | Bagah-PDF |
 | Tombol kamera | Ambil foto |
 | Tombol galeri | Pilih dari galeri |
 | Keadaan kosong | Belum ada halaman. Ambil foto dokumen atau pilih gambar dari galeri. |

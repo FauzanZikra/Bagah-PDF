@@ -24,7 +24,7 @@ pub fn Home() -> impl IntoView {
                     <span class="merek__lambang">
                         <Icon name=Ikon::Pdf />
                     </span>
-                    <span class="merek__nama">"Be-PDF"</span>
+                    <span class="merek__nama">"Bagah-PDF"</span>
                 </div>
                 <button
                     type="button"

@@ -663,7 +663,7 @@ fn export_filename(state: &AppState) -> String {
     let raw = state.filename.get_untracked();
     let trimmed = raw.trim();
     let base = if trimmed.is_empty() {
-        "be-pdf"
+        "bagah-pdf"
     } else {
         trimmed
     };
@@ -704,7 +704,7 @@ pub fn share_pdf(state: AppState) {
         let filename = export_filename(&state);
         match build_pdf(state).await {
             Ok(bytes) => {
-                if browser::share_bytes(&bytes, &filename, "Be-PDF")
+                if browser::share_bytes(&bytes, &filename, "Bagah-PDF")
                     .await
                     .is_err()
                 {
@@ -729,7 +729,7 @@ fn nama_dasar(state: &AppState) -> String {
         .trim()
         .to_string();
     if base.is_empty() {
-        "be-pdf".to_string()
+        "bagah-pdf".to_string()
     } else {
         base
     }

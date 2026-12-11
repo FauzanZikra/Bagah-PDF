@@ -328,7 +328,7 @@ pub fn seksi() -> Vec<(&'static str, Vec<Item>)> {
                     offline: false,
                 },
                 Item {
-                    label: "Be-PDF AI",
+                    label: "Bagah-PDF AI",
                     ikon: Ikon::Robot,
                     aksi: Aksi::Pesan("Fitur AI butuh jaringan, tidak tersedia offline."),
                     offline: false,

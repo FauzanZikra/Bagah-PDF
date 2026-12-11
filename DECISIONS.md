@@ -1,6 +1,6 @@
 # Keputusan
 
-Catatan keputusan yang diambil di luar `pindai-ke-pdf-spec.md`, beserta alasannya.
+Catatan keputusan yang diambil di luar `docs/bagah-pdf-spec.md`, beserta alasannya.
 Format: keputusan · alasan · dampak.
 
 ---
@@ -1228,6 +1228,38 @@ tersedia lewat tab `Berkas`, menu halaman di editor, dan `Pengaturan`.
 dialog/"Lanjutkan", aplikasi di **beranda**, dan "Terbaru" menampilkan 1
 thumbnail (bukan "Belum ada dokumen"). Menyentuh thumbnail membuka `Editor`
 (`1 / 1`, 11 filter). Konsol tanpa galat.
+
+
+## 17. Rebrand menjadi "Bagah-PDF" + aplikasi di akar repo (2026)
+
+**Konteks.** Aplikasi dipublikasikan ke GitHub sebagai `FauzanZikra/Bagah-PDF`.
+Pengguna meminta seluruh nama diseragamkan menjadi **Bagah-PDF** (termasuk nama
+folder), isi aplikasi berada di **akar repo**, dan spesifikasi dipindah ke
+`docs/`. Sebelumnya: crate bernama `be-pdf` di dalam folder `pindai-ke-pdf/`.
+
+**Keputusan.**
+
+- **Merek UI.** Semua teks "Be-PDF" → **"Bagah-PDF"**: `<title>`, meta
+  description, judul berbagi, lambang beranda, baris Pengaturan, `h1` sr-only,
+  label "Bagah-PDF AI", dan komentar berkas.
+- **Nama crate.** `be-pdf` → **`bagah-pdf`** (`Cargo.toml`; `Cargo.lock`
+  diperbarui saat build). Nama berkas keluaran Trunk ikut berubah menjadi
+  `bagah-pdf-<hash>_bg.wasm` / `bagah-pdf-<hash>.js`.
+- **Nama basis data IndexedDB.** `be-pdf` → **`bagah-pdf`** (`storage.rs`).
+  ⚠️ Karena nama DB berubah, dokumen yang tersimpan di origin lama (dengan nama
+  `be-pdf`) **tidak** ikut terbaca lagi. Ini disengaja; data lama tetap ada di
+  IndexedDB sampai kedaluwarsa 24 jam atau dihapus.
+- **Nama berkas bawaan** (ekspor PDF/gambar): `be-pdf` → `bagah-pdf`.
+- **Struktur repo.** Isi aplikasi (`Cargo.toml`, `Trunk.toml`, `index.html`,
+  `src/`, `style/`, `assets/`) kini di **akar repo**; spesifikasi dipindah ke
+  `docs/bagah-pdf-spec.md`; `.gitignore` disesuaikan (tanpa `pindai-ke-pdf/`).
+- **Bukan** rebrand: kata kerja Indonesia "pindai" (mis. "Pindai dokumen",
+  "garis pindai") tetap dipakai — artinya "scan", bukan nama merek.
+
+**Verifikasi.** `cargo fmt` bersih, `clippy -D warnings` bersih, `trunk build
+--release` sukses; halaman memuat dengan `<title>Bagah-PDF</title>`, berkas
+keluaran bernama `bagah-pdf-*.wasm/.js`, dan UI menampilkan "Bagah-PDF".
+
 
 
 

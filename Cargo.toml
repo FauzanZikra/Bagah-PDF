@@ -1,8 +1,8 @@
 [package]
-name = "be-pdf"
+name = "bagah-pdf"
 version = "0.1.0"
 edition = "2021"
-description = "Be-PDF — pindai dokumen menjadi satu berkas PDF, sepenuhnya offline di dalam perangkat."
+description = "Bagah-PDF — pindai dokumen menjadi satu berkas PDF, sepenuhnya offline di dalam perangkat."
 license = "MIT"
 
 [dependencies]

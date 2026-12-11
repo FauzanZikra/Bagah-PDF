@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Be-PDF — antarmuka seluler bergaya CamScanner (liquid glass, serba bulat).
+   Bagah-PDF — antarmuka seluler bergaya CamScanner (liquid glass, serba bulat).
    Tema gelap, aksen teal, permukaan kaca tembus pandang. Layar: beranda,
    kamera, editor, berkas, alat, pengaturan. Kolom ponsel di tengah desktop.
-   Tanpa framework CSS. Lihat be-pdf-spec.md §8; penyimpangan di DECISIONS.md.
+   Tanpa framework CSS. Lihat docs/bagah-pdf-spec.md §8; penyimpangan di DECISIONS.md.
    ========================================================================== */
 
 /* --- Tipografi: Atkinson Hyperlegible, hosting sendiri, woff2 --- */

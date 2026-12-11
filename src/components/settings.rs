@@ -59,7 +59,7 @@ pub fn Settings() -> impl IntoView {
                     <div class="kartu">
                         <div class="baris">
                             <span class="baris__ikon"><Icon name=Ikon::Pdf /></span>
-                            <span class="baris__judul">"Be-PDF"</span>
+                            <span class="baris__judul">"Bagah-PDF"</span>
                             <span class="baris__nilai">"v0.1.0"</span>
                         </div>
                         <div class="baris">
