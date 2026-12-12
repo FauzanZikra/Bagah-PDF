@@ -94,26 +94,30 @@ pub fn Home() -> impl IntoView {
                                 state
                                     .pages
                                     .with(|list| {
-                                        list.iter()
-                                            .enumerate()
-                                            .take(8)
-                                            .map(|(i, p)| {
-                                                let src = p.thumb_url.clone();
-                                                view! {
-                                                    <button
-                                                        type="button"
-                                                        class="mini"
-                                                        aria-label="Buka dokumen"
-                                                        on:click=move |_| {
-                                                            state.active.set(i);
-                                                            state.screen.set(Screen::Editor);
-                                                        }
-                                                    >
-                                                        <img class="mini__gambar" src=src alt="" />
-                                                    </button>
-                                                }
-                                            })
-                                            .collect_view()
+                                        list.first().map(|p| {
+                                            let src = p.thumb_url.clone();
+                                            let jumlah = list.len();
+                                            let nama = if jumlah == 1 {
+                                                "1 halaman".to_string()
+                                            } else {
+                                                format!("{jumlah} halaman")
+                                            };
+                                            view! {
+                                                <button
+                                                    type="button"
+                                                    class="mini mini--sesi"
+                                                    aria-label=format!("Buka dokumen, {}", nama.clone())
+                                                    on:click=move |_| {
+                                                        state.active.set(0);
+                                                        state.screen.set(Screen::Editor);
+                                                    }
+                                                >
+                                                    <span class="mini__jumlah">{jumlah}</span>
+                                                    <img class="mini__gambar" src=src alt="" />
+                                                    <span class="mini__nama">{nama.clone()}</span>
+                                                </button>
+                                            }
+                                        })
                                     })
                             }}
                         </div>

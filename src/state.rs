@@ -558,6 +558,9 @@ pub struct AppState {
     pub idcard_mode: RwSignal<bool>,
     /// Kamera: menu pengaturan (tombol titik tiga) sedang terbuka.
     pub cam_menu: RwSignal<bool>,
+    /// Kamera: deteksi tepi otomatis (poligon pratinjau + potong otomatis saat
+    /// diambil). Mati = potongan penuh/manual, tanpa poligon.
+    pub auto_detect: RwSignal<bool>,
     /// Kamera: tangkap otomatis saat dokumen terdeteksi stabil.
     pub auto_capture: RwSignal<bool>,
     /// Kamera: bunyi rana saat mengambil foto.
@@ -608,6 +611,7 @@ impl AppState {
             watermark_open: RwSignal::new(false),
             idcard_mode: RwSignal::new(false),
             cam_menu: RwSignal::new(false),
+            auto_detect: RwSignal::new(true),
             auto_capture: RwSignal::new(false),
             shutter: RwSignal::new(true),
             level: RwSignal::new(false),

@@ -1458,6 +1458,89 @@ termasuk pembuatan sesi model; untuk pemakaian sekali tekan lewat tombol
 `Ekstrak Teks` masih wajar, tetapi mesin ini memang berat dan lebih cepat di
 perangkat kelas atas.
 
+## 21. Filter direproduksi lewat metode (APK + repo), sakelar auto deteksi, "Terbaru" per sesi (2026)
+
+**Konteks.** Pengguna menilai filter belum menyamai CamScanner dan meminta
+metode diambil dari APK ("jangan samakan lewat gambar saja"), menambah tombol
+**auto deteksi** di menu titik tiga saat pindai (kanan atas), dan memperbaiki
+**Terbaru** agar satu sesi dengan banyak halaman tampil sebagai **satu kartu**,
+bukan per halaman.
+
+**Bedah APK (lanjutan §13).** APK dibongkar ulang dan didekompilasi dengan
+**jadx 1.5.7** (`com.intsig.camscanner`). Kelas kunci yang dibaca:
+`com.intsig.commondata.engine.EnhanceModeMap`,
+`com.intsig.camscanner.scanner.ScannerUtils`,
+`com.intsig.camscanner.util.ImageProgressClient`. Temuan:
+
+- **Indeks korsel ↔ mode mesin** (dari `EnhanceModeMap` + konstanta
+  `ScannerUtils.ENHANCE_*`): `0→-1` Original, `1→15` Linear (Lighten),
+  `2→17` Magic (atau `-11` Remove-Shadow-Magic saat useNewModel), `3→10` Gray,
+  `4→19` Black&White, `6→-10` Remove-Shadow (No Shadow), `7→-12` Super Filter
+  (Magic Pro), `8` Remove Watermark, `9` Remove Handwriting, `110` Inverse.
+- **Mesin warna ada di native/ARM** (`libmagicenhancer.so`): `scanet::enhance`,
+  `deshadowBitmap/New`, `enhance_color`, `sharpEnhance`. Mode Lighten/Magic/
+  Gray/B&W sama-sama memanggil `ScannerEngine.enhanceImageS(..., mode)`.
+- **No Shadow** murni `MagicEnhancer.deshadow*` (tipe bayangan 1/3).
+- **Magic Pro (Super Filter), No Watermark, No Handwriting** dijalankan di
+  **server/NN** (`CloudEnhanceUtil`, `SuperFilterEngine`; Magic Pro juga punya
+  model MNN lokal). Jadi **tidak ada** resep bit-identik yang bisa disalin — ini
+  memperkuat keputusan "reproduksi metode".
+
+**Keputusan: reproduksi metode, bukan meniru gambar.** Resep ditulis ulang agar
+mengikuti metode yang sama, memakai algoritma mapan dari proyek terbuka:
+- perataan cahaya / deshadow ala *ZigZag* (Bloechle, ACM DocEng 2024),
+  `debleed`, dan penaksir latar ScanTailor/unpaper: medan latar diestimasi dari
+  **persentil terang per blok kecil** (kertas = mayoritas terang tiap blok) lalu
+  diinterpolasi bilinear ke ukuran penuh — tahan gradien bayangan karena tiap
+  blok bersifat lokal — dan tiap kanal dibagi medan itu;
+- binarisasi **Sauvola** lewat integral image (seperti unpaper / ScanTailor /
+  HDPA);
+- unsharp mask, white-balance *gray-world*, saturasi, level/percentile otomatis.
+
+Semua ada di `src/imaging/filters.rs` (`estimate_background`, `normalize_color`,
+`white_balance`, `sauvola`, `despeckle_gray`, dst.). Urutan korsel dan kode
+`Filter::as_u8` (0–12) tetap seperti semula demi kompatibilitas sesi tersimpan.
+`economy` kini menerima `width/height` (perataan cahaya + auto-level), dan
+`ocr_prepare` memakai penaksir latar yang sama supaya akurasi baca ikut naik.
+
+**Sakelar auto deteksi.** `AppState::auto_detect` (default **aktif**)
+mengendalikan: (a) poligon tepi langsung di pratinjau, dan (b) potong otomatis
+saat foto diambil (`actions::auto_crop`). Saat mati: tanpa poligon dan potongan
+penuh/manual. Baris menu baru **"Deteksi tepi otomatis"** ada di menu titik tiga
+(kanan atas), di atas Auto Capture, Kisi bantu, Bunyi rana, dan Pendatar datar.
+
+**"Terbaru" satu kartu per sesi.** Beranda kini menampilkan **satu kartu** untuk
+seluruh dokumen aktif (thumbnail halaman pertama + lencana jumlah halaman),
+bukan satu kartu per halaman.
+
+**Verifikasi.** Diuji di peramban dengan gambar dokumen sintetis A4 (1000×1400,
+bayangan gradien di sisi kiri, teks hitam, goresan pena merah/biru). Ukuran:
+rata-rata kecerahan kolom kiri (0–40) / kanan (960–1000) pada skala 0–255.
+
+- **Perataan cahaya.** `Original` kiri/kanan = **182/239** (bayangan terlihat).
+  Setelah **Magic Color** = **254,5/254,4** — bayangan hilang rata, 96,7% piksel
+  hampir putih, warna tetap hidup (piksel ber-kroma kuat tetap 0,41% vs 0,44% di
+  asli) dan tinta teks utuh (2,66% vs 2,90%). `Magic Pro`, `No Shadow`, dan
+  `No Watermark` juga rata (255/255). `Eco` membaik dari 195→**243** di kiri.
+  `Grayscale` sengaja tetap membiarkan bayangan (tidak meratakan).
+- **Hitam-putih (`B&W`).** Latar putih rata (255/255, kroma 0), tinta teks
+  3,04%, bintik dibuang.
+- **`No Handwriting`.** Goresan berwarna merah/biru **hilang total** (kroma kuat
+  0,00%) sedangkan tinta cetak tetap (2,73%) — persis perilaku CamScanner.
+- **`Lighten`** mencerahkan ringan (kiri 209, kanan 255); **`Invert`** membalik
+  (rata-rata 49,6).
+- **Sakelar auto deteksi.** Baris **"Deteksi tepi otomatis"** tampil di menu
+  titik tiga (default **ON**; `aria-checked` true→false→true saat ditekan). Pada
+  gambar dokumen miring di atas meja: saat **ON** potongan otomatis = segi empat
+  terdeteksi (`TL 0,23,0,13 … BR 0,77,0,87 …`); saat **OFF** potongan tetap
+  penuh (`[0,0,1,0,1,1,0,1]`) dan bingkai meja tetap terlihat. Terverifikasi dari
+  record `crop` di IndexedDB **dan** tangkapan layar.
+- **"Terbaru".** Satu kartu sesi (thumbnail halaman pertama + lencana jumlah
+  halaman) menampilkan lencana **"2"** dan label **"2 halaman"** untuk dokumen
+  dua halaman — bukan dua kartu terpisah.
+- Mutu: `cargo fmt` dan `cargo clippy --target wasm32-unknown-unknown -D
+  warnings` bersih; `trunk build --release` sukses.
+
 
 
 

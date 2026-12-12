@@ -241,8 +241,11 @@ async fn ingest_one(state: AppState, blob: &web_sys::Blob) -> bool {
             // Momen terkoordinasi: lembar meluncur + sapuan cahaya sekali.
             state.masuk.set(Some(new_id.clone()));
             // Auto cut: coba deteksi tepi dokumen; bila tidak yakin, halaman
-            // tetap memakai potongan penuh.
-            crate::actions::auto_crop(state, new_id.clone(), false);
+            // tetap memakai potongan penuh. Dikendalikan sakelar "Deteksi tepi
+            // otomatis" di menu kamera (mati → potongan penuh/manual).
+            if state.auto_detect.get_untracked() {
+                crate::actions::auto_crop(state, new_id.clone(), false);
+            }
             set_timeout(
                 move || {
                     state.masuk.update(|m| {

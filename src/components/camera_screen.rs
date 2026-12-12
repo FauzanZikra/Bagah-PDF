@@ -136,6 +136,15 @@ pub fn CameraScreen() -> impl IntoView {
                     stop_detect_timer();
                     return;
                 }
+                // Bila deteksi tepi mati dan tangkap otomatis mati, tidak ada
+                // yang perlu dihitung: bersihkan poligon lalu berhenti putaran.
+                let auto_edge = state.auto_detect.get_untracked();
+                let auto_cap = state.auto_capture.get_untracked();
+                if !auto_edge && !auto_cap {
+                    detect.set(None);
+                    reset_stable();
+                    return;
+                }
                 let Some(video) = video_ref.get() else {
                     return;
                 };
@@ -144,7 +153,8 @@ pub fn CameraScreen() -> impl IntoView {
                 };
                 let found = browser::detect_rgba(&rgba, w as usize, h as usize);
                 let yakin = found.is_some();
-                detect.set(found);
+                // Poligon tepi hanya tampil saat "Deteksi tepi otomatis" aktif.
+                detect.set(if auto_edge { found } else { None });
 
                 // Tangkap otomatis: bila dokumen stabil terdeteksi beberapa
                 // putaran berturut-turut, ambil foto sendiri.
@@ -467,7 +477,8 @@ pub fn CameraScreen() -> impl IntoView {
                                 on:click=close_menu
                             ></button>
                             <div class="cam-menu" role="menu" aria-label="Pengaturan kamera">
-                                {toggle_row(Ikon::Auto, "Auto Capture", state.auto_capture)}
+                                {toggle_row(Ikon::Auto, "Deteksi tepi otomatis", state.auto_detect)}
+                                {toggle_row(Ikon::Kamera, "Auto Capture", state.auto_capture)}
                                 {toggle_row(Ikon::Kisi, "Kisi bantu", state.grid)}
                                 {toggle_row(Ikon::Kilat, "Bunyi rana", state.shutter)}
                                 {toggle_row(Ikon::Bandingkan, "Pendatar datar", state.level)}

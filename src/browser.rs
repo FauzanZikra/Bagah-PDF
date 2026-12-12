@@ -218,7 +218,7 @@ async fn render_core(
             Filter::Bw => filters::document(&mut data, w as u32, h as u32),
             Filter::Brighten => filters::brighten(&mut data, 0.08, 1.12),
             Filter::Sharpen => filters::sharpen(&mut data, w as u32, h as u32, 0.8),
-            Filter::Economy => filters::economy(&mut data),
+            Filter::Economy => filters::economy(&mut data, w as u32, h as u32),
             Filter::Gray => {
                 filters::grayscale(&mut data);
                 filters::brighten(&mut data, 0.0, 1.08);

@@ -1944,6 +1944,50 @@ select {
   object-fit: cover;
 }
 
+/* Kartu sesi "Terbaru": satu kartu untuk seluruh dokumen (bukan per halaman). */
+.mini--sesi {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 116px;
+  height: auto;
+  padding: 0 0 var(--s-2);
+}
+
+.mini--sesi .mini__gambar {
+  aspect-ratio: 3 / 4;
+  height: auto;
+  border-radius: calc(var(--r-kontrol) - 1px) calc(var(--r-kontrol) - 1px) 0 0;
+}
+
+.mini__jumlah {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: var(--r-pil);
+  background: rgba(0, 0, 0, 0.62);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  color: #fff;
+  font-size: var(--t-12);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mini__nama {
+  padding: var(--s-2) var(--s-2) 0;
+  color: var(--tinta-mute);
+  font-size: var(--t-12);
+  text-align: center;
+}
+
 /* Tombol aksi (pil) pada berkas */
 .berkas__aksi {
   display: flex;
