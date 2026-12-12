@@ -57,21 +57,21 @@ pub async fn recognize(
     if tesseract.is_undefined() || tesseract.is_null() {
         return Err(JsValue::from_str("Tesseract belum dimuat"));
     }
-    let recognize = js_sys::Reflect::get(&tesseract, &JsValue::from_str("recognize"))?
+    let create_worker = js_sys::Reflect::get(&tesseract, &JsValue::from_str("createWorker"))?
         .dyn_into::<js_sys::Function>()
-        .map_err(|_| JsValue::from_str("Tesseract.recognize tidak tersedia"))?;
+        .map_err(|_| JsValue::from_str("Tesseract.createWorker tidak tersedia"))?;
 
-    let (worker, core, lang) =
+    let (worker_url, core, lang) =
         asset_urls().ok_or_else(|| JsValue::from_str("base URI tidak tersedia"))?;
 
+    // Opsi pembuatan worker (aset di-host sendiri).
     let opts = js_sys::Object::new();
     let set = |k: &str, v: &JsValue| js_sys::Reflect::set(&opts, &JsValue::from_str(k), v);
-    set("workerPath", &JsValue::from_str(&worker))?;
+    set("workerPath", &JsValue::from_str(&worker_url))?;
     set("corePath", &JsValue::from_str(&core))?;
     set("langPath", &JsValue::from_str(&lang))?;
 
-    // Pelapor progres: objek `{ status, progress }`. Closure sengaja "forget"
-    // (satu OCR berjalan pada satu waktu).
+    // Pelapor progres: objek `{ status, progress }`.
     let logger = Closure::wrap(Box::new(move |m: JsValue| {
         if let Ok(p) = js_sys::Reflect::get(&m, &JsValue::from_str("progress")) {
             if let Some(p) = p.as_f64() {
@@ -80,13 +80,69 @@ pub async fn recognize(
         }
     }) as Box<dyn FnMut(JsValue)>);
     set("logger", logger.as_ref().unchecked_ref())?;
-    logger.forget();
 
-    let promise = recognize
-        .call3(&tesseract, blob.as_ref(), &JsValue::from_str(langs), &opts)?
-        .dyn_into::<js_sys::Promise>()?;
-    let result = JsFuture::from(promise).await?;
+    // OEM LSTM: aset inti yang di-host hanya versi LSTM (`*-lstm.wasm.js`).
+    let oem = js_sys::Reflect::get(&tesseract, &JsValue::from_str("OEM"))
+        .ok()
+        .and_then(|o| js_sys::Reflect::get(&o, &JsValue::from_str("LSTM_ONLY")).ok())
+        .filter(|v| !v.is_undefined())
+        .unwrap_or_else(|| JsValue::from_f64(1.0));
+
+    let worker = JsFuture::from(
+        create_worker
+            .call3(&tesseract, &JsValue::from_str(langs), &oem, &opts)?
+            .dyn_into::<js_sys::Promise>()?,
+    )
+    .await?;
+
+    // Jika langkah apa pun gagal, worker tetap dihentikan agar tidak bocor.
+    let result = recognize_on(&worker, blob).await;
+    let _ = terminate(&worker).await;
+    drop(logger);
+    result
+}
+
+/// Set parameter pengenalan lalu jalankan OCR pada satu gambar.
+async fn recognize_on(worker: &JsValue, blob: &Blob) -> Result<String, JsValue> {
+    // PSM otomatis (3): andal untuk campuran teks/gambar/tabel pada satu
+    // halaman. Jaga spasi antar-kata, dan tetapkan DPI agar Tesseract tidak
+    // memperingatkan "Invalid resolution".
+    let params = js_sys::Object::new();
+    let pset = |k: &str, v: &JsValue| js_sys::Reflect::set(&params, &JsValue::from_str(k), v);
+    pset("tessedit_pageseg_mode", &JsValue::from_str("3"))?;
+    pset("preserve_interword_spaces", &JsValue::from_str("1"))?;
+    pset("user_defined_dpi", &JsValue::from_str("300"))?;
+
+    let set_params = js_sys::Reflect::get(worker, &JsValue::from_str("setParameters"))?
+        .dyn_into::<js_sys::Function>()
+        .map_err(|_| JsValue::from_str("worker.setParameters tidak tersedia"))?;
+    JsFuture::from(
+        set_params
+            .call1(worker, &params)?
+            .dyn_into::<js_sys::Promise>()?,
+    )
+    .await?;
+
+    let recognize = js_sys::Reflect::get(worker, &JsValue::from_str("recognize"))?
+        .dyn_into::<js_sys::Function>()
+        .map_err(|_| JsValue::from_str("worker.recognize tidak tersedia"))?;
+    let result = JsFuture::from(
+        recognize
+            .call1(worker, blob.as_ref())?
+            .dyn_into::<js_sys::Promise>()?,
+    )
+    .await?;
+
     let data = js_sys::Reflect::get(&result, &JsValue::from_str("data"))?;
     let text = js_sys::Reflect::get(&data, &JsValue::from_str("text"))?;
     Ok(text.as_string().unwrap_or_default())
+}
+
+/// Hentikan worker (bebaskan WASM + memori). Galat diabaikan.
+async fn terminate(worker: &JsValue) -> Result<(), JsValue> {
+    let f = js_sys::Reflect::get(worker, &JsValue::from_str("terminate"))?
+        .dyn_into::<js_sys::Function>()
+        .map_err(|_| JsValue::from_str("worker.terminate tidak tersedia"))?;
+    JsFuture::from(f.call0(worker)?.dyn_into::<js_sys::Promise>()?).await?;
+    Ok(())
 }

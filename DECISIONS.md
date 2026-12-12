@@ -1261,5 +1261,105 @@ folder), isi aplikasi berada di **akar repo**, dan spesifikasi dipindah ke
 keluaran bernama `bagah-pdf-*.wasm/.js`, dan UI menampilkan "Bagah-PDF".
 
 
+## 18. Deteksi tepi v2: Hough + skor segi empat (2026)
+
+**Konteks.** Varian lama (`grayscale → Sobel berambang global → convex hull →
+segi empat ber-area maksimum`) **gagal pada foto nyata**: ambang global membuat
+tepi huruf/logo sama kuat dengan tepi kertas, sehingga hull sering menempel pada
+teks dan kotak deteksi memotong di tengah halaman (terlihat di layar kamera
+ponsel: kotak memotong melalui judul "BUKU PENILAIAN").
+
+**Keputusan.** Tulis ulang `src/imaging/detect.rs` dengan pendekatan **berbasis
+garis**:
+
+1. Grayscale → blur kotak radius 1 (cukup meredam derau JPEG, tidak menghapus
+   tepi lembut).
+2. Magnitudo gradien Sobel.
+3. Ambang "tepi kuat": pertahankan 10% piksel bergradien tertinggi (histogram),
+   dengan lantai mutlak `EDGE_MIN_MAG` supaya gambar rata tidak menghasilkan
+   tepi palsu.
+4. **Transformasi Hough** (θ 1,5°, langkah ρ 2 px) mencari garis lurus dominan.
+   Kuncinya: teks menghasilkan banyak tepi **pendek** dengan arah beragam →
+   suara Hough tersebar; tepi kertas adalah **garis panjang** → suara menumpuk
+   di sedikit sel. Puncak diambil sebagai maksimum lokal per kolom θ lalu
+   di-*non-max suppression* (θ ≤ 4 bin, ρ ≤ 3 sel). Ruas tiap garis dihitung
+   dari proyeksi titik tepi yang dekat garis (toleransi `HOUGH_RHO_TOL`).
+5. Saring garis: buang yang lebih pendek dari `MIN_LINE_LEN_FRAC` × sisi pendek.
+6. Susun kandidat: setiap 4 garis, coba 3 cara membagi jadi dua pasangan. Tiap
+   pasangan harus hampir sejajar (`PARALLEL_TOL_DEG`); tiap garis pasangan-A
+   harus hampir tegak lurus tiap garis pasangan-B (`PERP_MIN/MAX_DEG`, diuji
+   silang agar benar saat sudut membungkus 0°/180°). Empat sudut = perpotongan
+   pasangan, harus berada dalam rentang ruas, di dalam bingkai, dan membentuk
+   kuadrilateral cembung.
+7. Skor kandidat = `dukungan_tepi × kepersegian × (0,55 + 0,45 × area_norm)`.
+   Ambang: dukungan ≥ 0,82, kepersegian ≥ 0,55, luas 8%–97% bidang, skor ≥ 0,45.
+   Kandidat terbaik yang lolos ambang diambil; jika tidak ada → **`None`**.
+
+**Prinsip konservatif.** `None` berarti "tidak yakin"; pemanggil mempertahankan
+potongan penuh. Memilih tidak memotong jauh lebih aman daripada memotong salah.
+
+**Konstanta** (disetel untuk gambar bersisi-terpanjang ≈ 480 px): lihat blok
+konstanta di awal `detect.rs` (`EDGE_KEEP_FRACTION=0.10`, `EDGE_MIN_MAG=22`,
+`HOUGH_THETA_BINS=120`, `HOUGH_RHO_STEP=2.0`, `HOUGH_RHO_TOL=3.0`,
+`PARALLEL_TOL_DEG=22`, `PERP_MIN/MAX_DEG=58/122`, `MIN_LINE_LEN_FRAC=0.34`).
+
+**Verifikasi.** Harness offline (`C:\...\opencode\detecttest`, memuat `detect.rs`
+langsung via `#[path]`, tanpa WASM):
+- 10 kasus sintetis (halaman gelap/terang, miring 12°, latar penuh kabel,
+  halaman besar, kotak di dalam halaman, 3 kasus perspektif + bayangan) →
+  semua terdeteksi dalam ~1% dari acuan.
+- 8 foto peralatan nyata (bukan dokumen) → **7× `None`** (benar) dan 1× kotak
+  yang memang benar (wajah sakelar persegi).
+- ~20–25 ms/panggilan pada 360×480 (desktop, `opt-level=2`); di rilis WASM bisa
+  lebih lambat karena `opt-level="z"`, jadi loop deteksi langsung memakai
+  gambar 480 px dan mengecilkan titik tepi (stride) saat titik > 4000.
+- `cargo fmt` bersih, `clippy --target wasm32-unknown-unknown -D warnings`
+  bersih, `trunk build --release` sukses.
+
+**Catatan.** Belum ada *foto dokumen nyata* untuk validasi positif; sudut foto
+adalah pengukur yang disarankan untuk menyetel ambang lebih lanjut.
+
+## 19. OCR lebih akurat: praproses + worker API + parameter (2026)
+
+**Konteks.** Fungsi `Ekstrak Teks` sudah berjalan (tesseract.js, §9) tetapi
+gambar diserahkan apa adanya (bayangan & cahaya tak rata ikut), dan parameter
+Tesseract tidak pernah disetel. Bahkan pada tesseract.js 5, `Tesseract.recognize`
+**tidak** meneruskan parameter pengenalan dari objek opsi (opsi hanya dipakai
+untuk konfigurasi worker), jadi penyetelan lewat fungsi pintas itu tidak
+berefek.
+
+**Keputusan.**
+
+1. **Praproses khusus OCR** (`filters::ocr_prepare`): luminositas → integral
+   image → bagi dengan rata-rata lokal (radius ≈ 1/8 sisi terpendek) untuk rata
+   cahaya → rentangkan kontras lewat persentil 2%..95% (tinta → hitam, kertas →
+   putih). Hasilnya grayscale (bukan binarisasi keras) karena inti LSTM paling
+   akurat pada abu yang kontrasnya sudah bersih.
+2. **Jalur render khusus OCR** (`browser::render_for_ocr`): potong + putar lalu
+   `ocr_prepare`; filter artistik dan penyesuaian tampilan **tidak** diterapkan
+   karena menurunkan akurasi. Resolusi dinaikkan ke `OCR_SIDE=2000`,
+   `OCR_QUALITY=0.95`. Pipeline render dipecah menjadi `render_core` agar dipakai
+   bersama `render_display` (tanpa duplikasi).
+3. **Worker API eksplisit** (`ocr.rs`): `Tesseract.createWorker(langs,
+   OEM.LSTM_ONLY, {workerPath, corePath, langPath, logger})` →
+   `worker.setParameters({...})` → `worker.recognize(blob)` →
+   `worker.terminate()` (selalu dihentikan, termasuk saat gagal, supaya WASM &
+   memori tidak bocor).
+4. **Parameter**: `tessedit_pageseg_mode=3` (otomatis — andal untuk campuran
+   teks/tabel/gambar pada satu halaman), `preserve_interword_spaces=1`, dan
+   `user_defined_dpi=300` (menghindari peringatan "Invalid resolution").
+
+**Verifikasi.** `cargo fmt` bersih, `clippy --target wasm32-unknown-unknown -D
+warnings` bersih, `trunk build --release` sukses (wasm ≈ 786 KB).
+
+**Catatan.** Perbandingan akurasi sebelum/sesudah belum diukur pada dokumen
+nyata (butuh foto dokumen). Kandidat mesin lain tetap dipertimbangkan — crate
+murni Rust `ocrs` (sesuai spesifikasi F11) atau PaddleOCR via ONNX Runtime Web
+(aset ~30–45 MB) — tetapi ditunda sampai ada bukti kebutuhan; praproses ini
+menguntungkan mesin apa pun. Spesifikasi F11 masih menyebut `ocrs`, kenyataannya
+memakai tesseract.js (lihat §9).
+
+
+
 
 

@@ -135,6 +135,45 @@ pub async fn render_display(
     max_side: u32,
     quality: f64,
 ) -> Result<(Blob, u32, u32), JsValue> {
+    render_core(
+        blob,
+        rotation,
+        crop,
+        Some((filter, adjust)),
+        apply_crop,
+        overlays,
+        max_side,
+        quality,
+    )
+    .await
+}
+
+/// Render halaman untuk OCR: potong + putar, lalu praproses khusus OCR (rata
+/// cahaya + rentang kontras). Filter artistik dan penyesuaian tampilan sengaja
+/// tidak diterapkan karena justru menurunkan akurasi baca teks.
+pub async fn render_for_ocr(
+    blob: &Blob,
+    rotation: Rotation,
+    crop: Quad,
+    max_side: u32,
+    quality: f64,
+) -> Result<(Blob, u32, u32), JsValue> {
+    render_core(blob, rotation, crop, None, true, &[], max_side, quality).await
+}
+
+/// Inti pipeline render. `filter = Some(...)` menerapkan filter tampilan +
+/// penyesuaian; `None` menerapkan praproses OCR.
+#[allow(clippy::too_many_arguments)]
+async fn render_core(
+    blob: &Blob,
+    rotation: Rotation,
+    crop: Quad,
+    filter: Option<(Filter, Adjust)>,
+    apply_crop: bool,
+    overlays: &[OverlayDraw],
+    max_side: u32,
+    quality: f64,
+) -> Result<(Blob, u32, u32), JsValue> {
     let bitmap = blob_to_bitmap(blob).await?;
     let (sw, sh) = (bitmap.width() as f64, bitmap.height() as f64);
     let (bw, bh) = fit(sw, sh, max_side as f64);
@@ -171,35 +210,40 @@ pub async fn render_display(
         h = nh;
     }
 
-    // 4. Filter.
-    match filter {
-        Filter::Original => {}
-        Filter::MagicColor => filters::magic_color(&mut data, w as u32, h as u32),
-        Filter::Bw => filters::document(&mut data, w as u32, h as u32),
-        Filter::Brighten => filters::brighten(&mut data, 0.08, 1.12),
-        Filter::Sharpen => filters::sharpen(&mut data, w as u32, h as u32, 0.8),
-        Filter::Economy => filters::economy(&mut data),
-        Filter::Gray => {
-            filters::grayscale(&mut data);
-            filters::brighten(&mut data, 0.0, 1.08);
+    // 4. Filter tampilan atau praproses OCR.
+    if let Some((filter, adjust)) = filter {
+        match filter {
+            Filter::Original => {}
+            Filter::MagicColor => filters::magic_color(&mut data, w as u32, h as u32),
+            Filter::Bw => filters::document(&mut data, w as u32, h as u32),
+            Filter::Brighten => filters::brighten(&mut data, 0.08, 1.12),
+            Filter::Sharpen => filters::sharpen(&mut data, w as u32, h as u32, 0.8),
+            Filter::Economy => filters::economy(&mut data),
+            Filter::Gray => {
+                filters::grayscale(&mut data);
+                filters::brighten(&mut data, 0.0, 1.08);
+            }
+            Filter::MagicPro => filters::magic_pro(&mut data, w as u32, h as u32),
+            Filter::NoShadow => filters::no_shadow(&mut data, w as u32, h as u32),
+            Filter::NoHandwriting => filters::no_handwriting(&mut data, w as u32, h as u32),
+            Filter::NoWatermark => filters::no_watermark(&mut data, w as u32, h as u32),
+            Filter::OmniFix => filters::omni_fix(&mut data, w as u32, h as u32),
+            Filter::Invert => filters::invert(&mut data),
         }
-        Filter::MagicPro => filters::magic_pro(&mut data, w as u32, h as u32),
-        Filter::NoShadow => filters::no_shadow(&mut data, w as u32, h as u32),
-        Filter::NoHandwriting => filters::no_handwriting(&mut data, w as u32, h as u32),
-        Filter::NoWatermark => filters::no_watermark(&mut data, w as u32, h as u32),
-        Filter::OmniFix => filters::omni_fix(&mut data, w as u32, h as u32),
-        Filter::Invert => filters::invert(&mut data),
-    }
 
-    // 4b. Penyetelan halus di atas filter (panel "sesuaikan").
-    filters::apply_adjust(
-        &mut data,
-        w as u32,
-        h as u32,
-        adjust.contrast,
-        adjust.brightness,
-        adjust.details,
-    );
+        // 4b. Penyetelan halus di atas filter (panel "sesuaikan").
+        filters::apply_adjust(
+            &mut data,
+            w as u32,
+            h as u32,
+            adjust.contrast,
+            adjust.brightness,
+            adjust.details,
+        );
+    } else {
+        // Praproses OCR: rata pencahayaan + rentang kontras.
+        filters::ocr_prepare(&mut data, w as u32, h as u32);
+    }
 
     // 5. Encode JPEG.
     let out_canvas = OffscreenCanvas::new(w as u32, h as u32)?;

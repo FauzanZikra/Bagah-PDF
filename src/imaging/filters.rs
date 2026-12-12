@@ -248,6 +248,101 @@ pub fn document(rgba: &mut [u8], width: u32, height: u32) {
     soften_binary(rgba, w, h);
 }
 
+/// Praproses khusus OCR: ratakan pencahayaan (buang bayangan & cahaya tak
+/// rata), lalu rentangkan kontras supaya tinta jadi gelap dan latar jadi putih
+/// bersih. Hasilnya grayscale (tanpa binarisasi keras) karena inti OCR
+/// (LSTM/Tesseract) paling akurat pada citra abu yang kontrasnya sudah bersih.
+///
+/// Berbeda dengan filter tampilan, fungsi ini tidak menyentuh estetika;
+/// tujuannya semata memaksimalkan akurasi baca teks.
+pub fn ocr_prepare(rgba: &mut [u8], width: u32, height: u32) {
+    let (w, h) = (width as usize, height as usize);
+    if w == 0 || h == 0 {
+        return;
+    }
+
+    // 1. Luminositas.
+    let mut lum = vec![0u8; w * h];
+    for (i, value) in lum.iter_mut().enumerate() {
+        let p = i * 4;
+        *value = luma(rgba[p], rgba[p + 1], rgba[p + 2]);
+    }
+
+    // 2. Integral image (summed-area table) untuk penduga cahaya latar.
+    let mut integral = vec![0u64; (w + 1) * (h + 1)];
+    for y in 0..h {
+        let mut row_sum = 0u64;
+        for x in 0..w {
+            row_sum += lum[y * w + x] as u64;
+            integral[(y + 1) * (w + 1) + (x + 1)] = integral[y * (w + 1) + (x + 1)] + row_sum;
+        }
+    }
+
+    // 3. Rata pencahayaan: bagi tiap piksel dengan rata-rata lokal (jendela
+    //    cukup besar agar hanya menangkap gradien cahaya, bukan teks).
+    let radius = (w.min(h) / 8).max(8);
+    let mut flat = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            let x0 = x.saturating_sub(radius);
+            let y0 = y.saturating_sub(radius);
+            let x1 = (x + radius + 1).min(w);
+            let y1 = (y + radius + 1).min(h);
+            let area = ((x1 - x0) * (y1 - y0)) as f64;
+            let sum = integral[y1 * (w + 1) + x1] + integral[y0 * (w + 1) + x0]
+                - integral[y0 * (w + 1) + x1]
+                - integral[y1 * (w + 1) + x0];
+            let bg = (sum as f64 / area).max(1.0);
+            let v = lum[y * w + x] as f64;
+            flat[y * w + x] = ((v / bg) * 255.0).clamp(0.0, 255.0).round() as u8;
+        }
+    }
+
+    // 4. Rentangkan kontras lewat persentil (2%..95%): tinta → hitam, kertas →
+    //    putih, nilai di luar rentang dijepit.
+    let mut hist = [0u32; 256];
+    for &v in &flat {
+        hist[v as usize] += 1;
+    }
+    let total = (w * h) as u32;
+    let lo_pct = (total * 2 / 100).max(1);
+    let hi_pct = (total * 95 / 100).min(total);
+    let mut acc = 0u32;
+    let mut lo = 0u8;
+    for (i, &c) in hist.iter().enumerate() {
+        acc += c;
+        if acc >= lo_pct {
+            lo = i as u8;
+            break;
+        }
+    }
+    let mut acc = 0u32;
+    let mut hi = 255u8;
+    for (i, &c) in hist.iter().enumerate() {
+        acc += c;
+        if acc >= hi_pct {
+            hi = i as u8;
+            break;
+        }
+    }
+    let lo_f = lo as f64;
+    let hi_f = (hi as f64).max(lo_f + 1.0);
+    let mut lut = [0u8; 256];
+    for (i, slot) in lut.iter_mut().enumerate() {
+        let t = (i as f64 - lo_f) / (hi_f - lo_f);
+        *slot = (t.clamp(0.0, 1.0) * 255.0).round() as u8;
+    }
+
+    // 5. Tulis kembali sebagai grayscale (alpha dibiarkan).
+    for (i, &v) in flat.iter().enumerate() {
+        let o = lut[v as usize];
+        let p = i * 4;
+        rgba[p] = o;
+        rgba[p + 1] = o;
+        rgba[p + 2] = o;
+    }
+}
+
 /// "Magic Pro" ala CamScanner: seperti Magic Color tetapi lebih tegas —
 /// cahaya diratakan, latar diputihkan, kontras dan ketajaman dinaikkan.
 pub fn magic_pro(rgba: &mut [u8], width: u32, height: u32) {

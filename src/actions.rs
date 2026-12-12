@@ -28,6 +28,11 @@ pub const PREVIEW_SIDE: u32 = 1400;
 const PREVIEW_QUALITY: f64 = 0.9;
 /// Batas sisi terpanjang pratinjau hasil potong.
 const CROP_PREVIEW_SIDE: u32 = 280;
+/// Sisi terpanjang gambar yang diserahkan ke OCR. Lebih tinggi = teks lebih
+/// tajam; ~2000 px cukup untuk halaman A4 dan tetap cepat di ponsel.
+const OCR_SIDE: u32 = 2000;
+/// Mutu JPEG untuk gambar OCR.
+const OCR_QUALITY: f64 = 0.95;
 
 /// Putar halaman aktif 90°. `clockwise = false` berarti berlawanan jarum jam.
 pub fn rotate_active(state: AppState, clockwise: bool) {
@@ -380,19 +385,11 @@ pub fn extract_text(state: AppState, id: String) {
         state.ocr_error.set(None);
         state.ocr_progress.set(Some(0.0));
 
-        // Render versi tampilan pada resolusi tinggi supaya teks lebih tajam.
-        let Ok((rendered, _w, _h)) = browser::render_display(
-            &blob,
-            page.rotation,
-            page.crop,
-            page.filter,
-            page.adjust,
-            true,
-            &[],
-            PREVIEW_SIDE,
-            PREVIEW_QUALITY,
-        )
-        .await
+        // Render versi khusus OCR: potong + putar lalu praproses (rata cahaya +
+        // rentang kontras). Filter artistik tidak diterapkan karena menurunkan
+        // akurasi; resolusi dinaikkan supaya teks kecil tetap terbaca.
+        let Ok((rendered, _w, _h)) =
+            browser::render_for_ocr(&blob, page.rotation, page.crop, OCR_SIDE, OCR_QUALITY).await
         else {
             state.ocr_progress.set(None);
             state
