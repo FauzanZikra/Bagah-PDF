@@ -1451,6 +1451,13 @@ deteksi di atas diukur pada gambar sintetis. Aset tesseract.js (~12,6 MB) tetap
 ada sebagai cadangan. Berkas `ocr_test.html` bersifat sementara dan dihapus
 setelah pengujian.
 
+**Performa perangkat nyata.** Pada Redmi `22021211RG` (Android 10, Chrome 156),
+pipeline yang sama atas gambar dokumen sintetis A4 (1000×680) selesai dalam
+≈ **15,8 s** dan menghasilkan teks benar (224 karakter, 8 baris). Angka ini
+termasuk pembuatan sesi model; untuk pemakaian sekali tekan lewat tombol
+`Ekstrak Teks` masih wajar, tetapi mesin ini memang berat dan lebih cepat di
+perangkat kelas atas.
+
 
 
 
