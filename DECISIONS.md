@@ -1359,6 +1359,98 @@ murni Rust `ocrs` (sesuai spesifikasi F11) atau PaddleOCR via ONNX Runtime Web
 menguntungkan mesin apa pun. Spesifikasi F11 masih menyebut `ocrs`, kenyataannya
 memakai tesseract.js (lihat §9).
 
+## 20. OCR utama PaddleOCR (PP-OCR) via ONNX Runtime Web (2026)
+
+**Konteks.** Tesseract (§9) sudah berjalan tetapi akurasinya sedang, terutama
+untuk tata letak dokumen. PaddleOCR (PP-OCR) adalah kandidat yang jauh lebih
+akurat untuk teks Latin/Indonesia. Agar tetap 100% luring, seluruh pipeline
+harus dijalankan sendiri di browser (tanpa server, tanpa CDN).
+
+**Pilihan mesin (dikonfirmasi pengguna).** PaddleOCR via **ONNX Runtime Web**,
+bukan `ocrs`, bukan tesseract-only. Tesseract tetap dipertahankan sebagai mesin
+cadangan (bukan dihapus).
+
+**Aset di-host sendiri** (di bawah `assets/ocr/ppocr/`, total ≈ 25 MB):
+
+| Berkas | Ukuran | Sumber |
+| --- | --- | --- |
+| `ort/ort.min.js` | 570 KB | `onnxruntime-web@1.16.3` (jsDelivr) |
+| `ort/ort-wasm-simd.wasm` | 10,9 MB | idem |
+| `models/det.onnx` | 4,7 MB | `ch_PP-OCRv4_det_infer.onnx` (ModScope RapidAI/RapidOCR `v3.3.0`) |
+| `models/rec.onnx` | 9,0 MB | `latin_PP-OCRv3_rec_infer.onnx` (idem) |
+| `latin_dict.txt` | 468 B | kamus Latin PaddleOCR (GitHub PaddlePaddle/PaddleOCR) |
+
+Model deteksi v4 (Chinese/multilingual mobile) dipilih karena hanya model ini
+yang tersedia berukuran kecil untuk deteksi; pengenalan memakai model **Latin**
+agar cocok dengan bahasa Indonesia. Kamus Latin berisi 185 aksara.
+
+**ONNX Runtime dipin ke 1.16.3.** Versi ini menyertakan varian WASM
+**single-threaded** dengan SIMD (`ort-wasm-simd.wasm`). Dengan
+`ort.env.wasm.numThreads = 1` tidak ada SharedArrayBuffer, sehingga **tidak**
+butuh header COOP/COEP — penting karena aplikasi dihosting sebagai statis
+(Vercel) dan diuji via `python http.server`. (`ort.env.wasm.wasmPaths` diarahkan
+ke `assets/ocr/ppocr/ort/` supaya berkas hanya diambil dari origin sendiri.)
+
+**Pemuat lambat (lazy).** ORT + model dimuat hanya saat `Ekstrak Teks` pertama
+dipakai (`ensureModels`), bukan saat aplikasi dibuka, agar start aplikasi tetap
+ringan. `window.PaddleOCR.warmup()` tersedia bila ingin memuat lebih awal.
+
+**Pipeline yang kami tulis sendiri** (`assets/ocr/ppocr/paddleocr.js`,
+`window.PaddleOCR.recognize(blob, onProgress)`):
+
+1. **Deteksi (DB).** Gambar sumber diperkecil agar sisi terpanjang ≤ 960 px
+   (kelipatan 32), normalisasi ImageNet (mean `0.485/0.456/0.406`, std
+   `0.229/0.224/0.225`), tensor NCHW `[1,3,H,W]`.
+2. **Pasca-proses DB.** Ambang peta peluang `0.3` → komponen terhubung
+   (union-find 4-konektivitas) → rantai cembung (Andrew) → persegi ber-area
+   minimum (rotating calipers) → skor rata-rata (`≥ 0.5`) → *unclip* rasio 1,6.
+   Kotak dikembalikan ke ruang gambar sumber. Keluaran bisa berupa *logit*, jadi
+   sigmoid diterapkan bila nilai maksimum > 1,5.
+3. **Warp perspektif.** Untuk tiap kotak, diselesaikan homografi 8-parameter
+   (`solve8` = eliminasi Gauss dengan pivot) dari persegi tujuan ke sudut kotak,
+   lalu strip RGB `48 × w` disampel bilinear.
+4. **Pengenalan (CTC).** Strip dinormalisasi (`/127.5 - 1`) menjadi
+   `[1,3,48,W]` (lebar dibatasi 1400), lalu dekode *greedy* CTC.
+
+**C = 187 (kuirk kumpulan kelas).** Keluaran `rec` berdimensi `[1, T, 187]`,
+sedangkan kamus Latin berisi 185 entri. Peta kelas: `0` = blank, `1..185` =
+kamus, dan indeks **`186` = kelas spasi tambahan** yang dibuat PaddleOCR lewat
+`use_space_char`. Awalnya indeks 186 dibuang sehingga jeda antar-kata hilang
+("LAPORANBULANAN"). `buildChars(dict, C)` kini memasukkan spasi untuk kelas di
+luar kamus sehingga spasi antar-kata muncul benar.
+
+**Kuirk `minAreaRect`.** Arah sumbu persegi minimum kadang terbalik (kotak
+terbaca kanan-ke-kiri), terlihat pada sebagian kotak di dokumen uji. `orderQuad`
+menyusun ulang empat sudut menjadi TL/TR/BR/BL memakai jumlah & selisih
+koordinat sebelum warp, sehingga dua kotak terakhir yang tadinya rusak kini
+terbaca benar.
+
+**Integrasi di sisi Rust** (`src/ocr.rs`). `recognize` mencoba
+`window.PaddleOCR.recognize(blob, onProgress)` lebih dulu; bila gagal atau tidak
+ada teks terbaca, jatuh ke jalur tesseract.js lama (`recognize_tesseract`).
+Progres PaddleOCR (fraksi 0..1) dipetakan langsung ke `state.ocr_progress`.
+`index.html` memuat `paddleocr.js` (defer) sebelum `tesseract.min.js`. CSP sudah
+mengizinkan ORT (`script-src 'wasm-unsafe-eval'`, `connect-src 'self'`,
+`worker-src 'self' blob:`).
+
+**Verifikasi.**
+- `cargo fmt` bersih, `clippy --target wasm32-unknown-unknown -D warnings`
+  bersih, `trunk build --release` sukses.
+- Halaman uji (`ocr_test.html`, sementara) yang menggambar dokumen sintetis
+  kembali dalam ≈ 4,5–5,6 s dengan delapan baris teks benar, termasuk spasi
+  antar-kata dan dua baris yang sebelumnya rusak.
+- **Uji ujung-ke-ujung di aplikasi asli**: gambar dokumen diimpor ke aplikasi
+  (yang berjalan dari `dist/`), tombol `Ekstrak Teks` diklik, dan hasilnya
+  muncul benar di lembar OCR. Dikonfirmasi mesin yang dipakai **PaddleOCR**
+  (log `[PaddleOCR] selesai, 226 karakter`; `window.ort` termuat dengan
+  `numThreads = 1` dan `wasmPaths` menunjuk origin sendiri), tanpa galat konsol.
+
+**Catatan.** Penyetelan ambang deteksi pada *foto* dokumen nyata (bayangan,
+miring, resolusi kamera) belum dilakukan karena belum ada foto dokumen; angka
+deteksi di atas diukur pada gambar sintetis. Aset tesseract.js (~12,6 MB) tetap
+ada sebagai cadangan. Berkas `ocr_test.html` bersifat sementara dan dihapus
+setelah pengujian.
+
 
 
 

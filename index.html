@@ -19,8 +19,11 @@
     <link data-trunk rel="copy-dir" href="assets" />
     <link data-trunk rel="rust" data-wasm-opt="z" data-no-demangle />
 
-    <!-- OCR offline: tesseract.js di-host sendiri (worker, inti WASM, dan data
-         bahasa diambil dari origin ini, bukan CDN). Lihat DECISIONS.md §9. -->
+    <!-- OCR offline (utama): PaddleOCR (PP-OCR) lewat ONNX Runtime Web, semua
+         aset (ORT, model det/rec, kamus) di-host sendiri. Lihat DECISIONS.md §20. -->
+    <script src="assets/ocr/ppocr/paddleocr.js" defer></script>
+    <!-- OCR offline (cadangan): tesseract.js self-host (worker, inti WASM,
+         data bahasa). Dipakai bila PaddleOCR gagal dimuat. Lihat §9/§20. -->
     <script src="assets/ocr/tesseract.min.js" defer></script>
   </head>
   <body></body>

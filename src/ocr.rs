@@ -1,9 +1,16 @@
-//! OCR offline lewat `tesseract.js` yang di-self-host.
+//! OCR offline.
 //!
-//! Skrip `assets/ocr/tesseract.min.js` mengekspos `window.Tesseract`. Worker,
-//! inti WASM (`corePath`), dan data bahasa (`langPath`) semuanya diambil dari
-//! origin sendiri, jadi tidak ada panggilan ke CDN (lihat `DECISIONS.md` §9).
-//! Bila skrip/aset tidak termuat, `recognize` mengembalikan galat dan UI
+//! Mesin utama: **PaddleOCR (PP-OCR)** di atas ONNX Runtime Web. Semua aset
+//! (runtime ORT, model det/rec, kamus) di-host dari origin sendiri lewat
+//! `assets/ocr/ppocr/paddleocr.js` (`window.PaddleOCR.recognize`), jadi tidak
+//! ada panggilan ke CDN (lihat `DECISIONS.md` §20).
+//!
+//! Cadangan: `tesseract.js` self-host (`window.Tesseract`). Worker, inti WASM
+//! (`corePath`), dan data bahasa (`langPath`) semuanya diambil dari origin
+//! sendiri (lihat `DECISIONS.md` §9). Dipakai bila PaddleOCR gagal dimuat atau
+//! gagal saat proses.
+//!
+//! Bila kedua mesin tidak tersedia, `recognize` mengembalikan galat dan UI
 //! menampilkan pesan yang jelas.
 
 use leptos::prelude::*;
@@ -47,7 +54,52 @@ pub async fn copy_text(text: &str) -> Result<(), JsValue> {
     Ok(())
 }
 
+/// Jalankan OCR: coba PaddleOCR (PP-OCR) dulu, lalu jatuh ke tesseract.js.
 pub async fn recognize(
+    blob: &Blob,
+    langs: &str,
+    progress: RwSignal<Option<f64>>,
+) -> Result<String, JsValue> {
+    // Mesin utama: PaddleOCR lewat ONNX Runtime Web, sepenuhnya luring.
+    match recognize_paddle(blob, progress).await {
+        // Ada teks terbaca: pakai hasil PaddleOCR.
+        Ok(text) if !text.trim().is_empty() => Ok(text),
+        // Tidak ada teks / gagal: beri kesempatan kedua ke tesseract.js.
+        _ => recognize_tesseract(blob, langs, progress).await,
+    }
+}
+
+/// Jalur utama: `window.PaddleOCR.recognize(blob, onProgress)` -> Promise<string>.
+async fn recognize_paddle(blob: &Blob, progress: RwSignal<Option<f64>>) -> Result<String, JsValue> {
+    let win = browser::window();
+    let paddle = js_sys::Reflect::get(win.as_ref(), &JsValue::from_str("PaddleOCR"))?;
+    if paddle.is_undefined() || paddle.is_null() {
+        return Err(JsValue::from_str("PaddleOCR belum dimuat"));
+    }
+    let recognize = js_sys::Reflect::get(&paddle, &JsValue::from_str("recognize"))?
+        .dyn_into::<js_sys::Function>()
+        .map_err(|_| JsValue::from_str("PaddleOCR.recognize tidak tersedia"))?;
+
+    // Pelapor progres: dipanggil dengan fraksi 0..1.
+    let cb = Closure::wrap(Box::new(move |p: JsValue| {
+        if let Some(p) = p.as_f64() {
+            progress.set(Some(p));
+        }
+    }) as Box<dyn FnMut(JsValue)>);
+
+    let awaited = JsFuture::from(
+        recognize
+            .call2(&paddle, blob.as_ref(), cb.as_ref())?
+            .dyn_into::<js_sys::Promise>()?,
+    )
+    .await;
+    drop(cb);
+    let text = awaited?;
+    Ok(text.as_string().unwrap_or_default())
+}
+
+/// Jalur cadangan: tesseract.js self-host.
+async fn recognize_tesseract(
     blob: &Blob,
     langs: &str,
     progress: RwSignal<Option<f64>>,
